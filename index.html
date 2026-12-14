@@ -1563,6 +1563,27 @@ function start() {
     navigator.serviceWorker.register('sw.js').catch(() => { /* bez trybu offline dla samej strony */ });
   }
 }
+/* ======================= monitoring tabletów =======================
+   Co 5 minut tablet zgłasza się do arkusza (zakładka Monitoring):
+   stanowisko, bateria w %, czy jest podłączony do zasilania. */
+async function wyslijPing() {
+  if (S.ust.demo || !S.ust.api) return;
+  let bateria = '', laduje = '';
+  try {
+    if (window.fully && fully.getBatteryLevel) { // Fully Kiosk (wymaga włączonego JavaScript Interface)
+      bateria = Math.round(fully.getBatteryLevel()); laduje = fully.isPlugged() ? '1' : '0';
+    } else if (navigator.getBattery) {           // zwykły Chrome
+      const b = await navigator.getBattery(); bateria = Math.round(b.level * 100); laduje = b.charging ? '1' : '0';
+    }
+  } catch (e) { /* bez danych o baterii */ }
+  try {
+    await fetchJson(adresApi(S.ust.api, { action: 'monitor', token: S.ust.token, stanowisko: stanowisko(),
+      urzadzenie: urzadzenie(), bateria, laduje }), {}, 20000);
+  } catch (e) { /* brak sieci – następna próba za 5 minut */ }
+}
+setTimeout(wyslijPing, 10000);
+setInterval(wyslijPing, 5 * 60 * 1000);
+
 start();
 </script>
 </body>
